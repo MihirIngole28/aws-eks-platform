@@ -37,3 +37,17 @@ module "eks" {
     Project     = "eks-platform"
   }
 }
+
+
+module "identity" {
+  source = "./modules/identity"
+
+  cluster_name = local.cluster_name
+  oidc_provider_arn = module.eks.oidc_provider_arn
+
+  tags = {
+    Environment = "prod"
+    Terraform = "true"
+    Project = "eks-platform"
+  }
+}
