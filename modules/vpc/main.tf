@@ -1,6 +1,6 @@
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.0"
+  version = "~> 6.0"
 
   name = var.vpc_name
   cidr = var.vpc_cidr
@@ -27,4 +27,5 @@ module "vpc" {
     "kubernetes.io/cluster/$(var.cluster_name)" = "shared"
   }
 
+  tags = var.tags
 }

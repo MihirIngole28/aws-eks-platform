@@ -7,6 +7,6 @@ variable "oidc_provider_arn" {
 }
 
 variable "tags" {
-  type = map(string)
+  type    = map(string)
   default = {}
 }
