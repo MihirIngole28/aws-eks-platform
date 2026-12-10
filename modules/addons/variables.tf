@@ -13,3 +13,9 @@ variable "region" {
 variable "lb_controller_role_arn" {
   type = string
 }
+
+variable "tags" {
+  description = "Default tags applied to ALBs and target groups created by the controller"
+  type        = map(string)
+  default     = {}
+}

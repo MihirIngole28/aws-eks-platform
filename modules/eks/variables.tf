@@ -14,3 +14,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "endpoint_public_access_cidrs" {
+  description = "CIDR blocks allowed to reach the public EKS API server"
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}

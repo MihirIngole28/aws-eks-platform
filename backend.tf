@@ -1,12 +1,12 @@
 terraform {
-  required_version = ">= 1.5.7"
+  required_version = ">= 1.11.0"
 
   backend "s3" {
-    bucket         = "production-eks-terraform-state-bucket"
-    key            = "platform/eks/terraform.tfstate"
-    region         = "us-east-1"
-    dynamodb_table = "eks-platform-state-locks"
-    encrypt        = true
+    bucket       = "mihir-eks-platform-tfstate-2026"
+    key          = "platform/eks/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
   }
 
   required_providers {
@@ -24,8 +24,13 @@ terraform {
 }
 
 provider "aws" {
-  region = local.region
+  region = var.region
+
+  default_tags {
+    tags = local.common_tags
+  }
 }
+
 
 provider "helm" {
   kubernetes = {

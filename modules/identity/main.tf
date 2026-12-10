@@ -4,7 +4,8 @@ module "load_balancer_controller_irsa_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
   version = "~> 6.0"
 
-  name = "${var.cluster_name}-aws-load-balancer-controller"
+  name            = "${var.cluster_name}-aws-load-balancer-controller"
+  use_name_prefix = false
 
   attach_load_balancer_controller_policy = true
 
