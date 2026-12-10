@@ -1,6 +1,6 @@
 # AWS EKS Platform with Terraform & Helm
 
-This repo sets up an Amazon EKS platform using Terraform for the infrastructure and Helm for application delivery. I built this as a step up from a traditional EC2 three-tier setup—keeping worker nodes and Multi-AZ RDS in private subnets, using IRSA instead of broad node IAM roles, and keeping the whole thing reproducible and cheap enough to spin up, test, and tear down cleanly.
+This repo sets up an Amazon EKS platform using Terraform for the infrastructure and Helm for application delivery. I built this as a step up from a traditional EC2 three-tier setup, keeping worker nodes and Multi-AZ RDS in private subnets, using IRSA instead of broad node IAM roles, and keeping the whole thing reproducible and cheap enough to spin up, test, and tear down cleanly.
 
 ![Architecture Diagram](./Architecture_Diagram.jpeg)
 
