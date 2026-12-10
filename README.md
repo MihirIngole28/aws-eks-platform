@@ -8,7 +8,7 @@ This repo sets up an Amazon EKS platform using Terraform for the infrastructure 
 
 ```text
 .
-├── Architecture Diagram.jpeg
+├── Architecture_Diagram.jpeg
 ├── backend-setup/          # One-time bootstrap for the S3 state bucket (local state)
 │   └── main.tf
 ├── backend.tf              # Remote S3 backend (native locking) + AWS & Helm providers
@@ -151,6 +151,108 @@ kubectl get hpa my-app --watch
 kubectl run load-generator --image=busybox:1.36 --restart=Never --rm -it -- /bin/sh -c \
   'for i in 1 2 3 4; do (while true; do wget -q -O- [http://my-app.default.svc.cluster.local](http://my-app.default.svc.cluster.local) > /dev/null; done) & done; wait'
 ```
+
+### Verification Outputs
+
+<details>
+<summary>1. EKS Nodes, Core Add-ons & Multi-AZ Pod Spread</summary>
+
+```text
+$ kubectl get nodes -o wide
+NAME                          STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                            CONTAINER-RUNTIME
+ip-10-0-10-93.ec2.internal    Ready    <none>   68m   v1.37.3-eks-8ea3626   10.0.10.93    <none>        Amazon Linux 2023.12.20261204  6.18.65-130.183.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+ip-10-0-11-203.ec2.internal   Ready    <none>   68m   v1.37.3-eks-8ea3626   10.0.11.203   <none>        Amazon Linux 2023.12.20261204  6.18.65-130.183.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+
+$ kubectl get deployment -n kube-system aws-load-balancer-controller metrics-server
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+aws-load-balancer-controller   2/2     2            2           67m
+metrics-server                 1/1     1            1           67m
+
+$ helm lint ./helm/my-app
+==> Linting ./helm/my-app
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+
+$ helm upgrade --install my-app ./helm/my-app --namespace default
+Release "my-app" has been upgraded. Happy Helming!
+NAME: my-app
+NAMESPACE: default
+STATUS: deployed
+REVISION: 3
+
+$ kubectl get pods -o wide
+NAME                      READY   STATUS    RESTARTS   AGE   IP            NODE                          NOMINATED NODE   READINESS GATES
+my-app-84db58877c-c98nf   1/1     Running   0          35s   10.0.10.245   ip-10-0-10-93.ec2.internal    <none>           <none>
+my-app-84db58877c-w27qx   1/1     Running   0          43s   10.0.11.87    ip-10-0-11-203.ec2.internal   <none>           <none>
+
+$ kubectl get pdb my-app
+NAME     MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+my-app   1               N/A               1                     10m
+```
+
+</details>
+
+<details>
+<summary>2. Public ALB Ingress & HTTP Routing</summary>
+
+```text
+$ kubectl get ingress my-app
+NAME     CLASS   HOSTS   ADDRESS                                              PORTS   AGE
+my-app   alb     *       k8s-default-myapp-<id>.us-east-1.elb.amazonaws.com   80      11m
+
+$ curl -I "http://${ALB_DNS}"
+HTTP/1.1 200 OK
+Date: Thu, 10 Dec 2026 17:49:55 GMT
+Content-Type: text/html
+Content-Length: 615
+Connection: keep-alive
+Server: nginx/1.27.5
+Last-Modified: Wed, 16 Apr 2025 12:55:34 GMT
+ETag: "67ffa8c6-267"
+Accept-Ranges: bytes
+```
+
+</details>
+
+<details>
+<summary>3. Private Multi-AZ RDS Connectivity & Public Isolation</summary>
+
+```text
+# Inside EKS -> succeeds over private VPC network (port 5432)
+$ kubectl run rds-test --image=postgres:18-alpine --restart=Never --rm -it -- \
+  pg_isready -h "$RDS_ENDPOINT" -p 5432 -U dbadmin
+eks-prod-postgres.<id>.us-east-1.rds.amazonaws.com:5432 - accepting connections
+pod "rds-test" deleted from default namespace
+
+# From local machine -> blocked/timed out (confirming private isolation)
+$ nc -zv -w 5 "$RDS_ENDPOINT" 5432
+nc: connectx to eks-prod-postgres.<id>.us-east-1.rds.amazonaws.com port 5432 (tcp) failed: Operation timed out
+```
+
+</details>
+
+<details>
+<summary>4. HPA Autoscaling Under Load</summary>
+
+```text
+# Replicas scaled up from 2 -> 3 under synthetic load against my-app Service
+$ kubectl get hpa my-app --watch
+NAME     REFERENCE           TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+my-app   Deployment/my-app   cpu: 41%/50%   2         6         3          23m
+my-app   Deployment/my-app   cpu: 40%/50%   2         6         3          23m
+my-app   Deployment/my-app   cpu: 41%/50%   2         6         3          24m
+
+$ kubectl get pods
+NAME                      READY   STATUS    RESTARTS   AGE
+load-generator            1/1     Running   0          4m32s
+my-app-84db58877c-7rwmq   1/1     Running   0          3m45s
+my-app-84db58877c-c98nf   1/1     Running   0          14m
+my-app-84db58877c-w27qx   1/1     Running   0          14m
+```
+
+</details>
+
 
 ---
 

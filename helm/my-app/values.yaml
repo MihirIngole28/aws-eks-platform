@@ -1,7 +1,7 @@
 replicaCount: 2
 
 image:
-  repository: nginxinc/nginx-unpriviledged
+  repository: nginxinc/nginx-unprivileged
   tag: "1.27-alpine"
   pullPolicy: IfNotPresent
 
